@@ -524,11 +524,24 @@ export class CanvasRenderer {
     const sy = !reducedMotion && this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
     ctx.translate(sx, sy - viewTopWorld);
 
-    // Daily finish line banner above final anchor (#25)
-    if (state.mode === 'daily' && state.anchors.length === DAILY_ANCHOR_COUNT) {
-      const finishA = state.anchors[DAILY_ANCHOR_COUNT - 1];
+    // Daily / Tutorial finish line banner above final anchor
+    if (
+      (state.mode === 'daily' && state.anchors.length === DAILY_ANCHOR_COUNT) ||
+      state.mode === 'tutorial'
+    ) {
+      const finishA = state.anchors[state.anchors.length - 1];
       if (finishA.y > viewTopWorld - 120 && finishA.y < viewBottomWorld + 120) {
-        this.drawFinishBanner(ctx, finishA.y - 44, palette, reducedMotion ? 0 : this.animTime);
+        const label =
+          state.mode === 'tutorial'
+            ? `TRAINING GOAL • ${state.anchors.length}/${state.anchors.length}`
+            : 'FINISH • ANCHOR 25/25';
+        this.drawFinishBanner(
+          ctx,
+          finishA.y - 44,
+          palette,
+          reducedMotion ? 0 : this.animTime,
+          label
+        );
       }
     }
 
@@ -960,7 +973,8 @@ export class CanvasRenderer {
     ctx: CanvasRenderingContext2D,
     y: number,
     palette: ThemePalette,
-    t: number
+    t: number,
+    label: string
   ): void {
     ctx.save();
     ctx.setLineDash([6, 6]);
@@ -975,7 +989,7 @@ export class CanvasRenderer {
     ctx.fillStyle = palette.finishBanner;
     ctx.font = '700 10px "Orbitron", "Share Tech Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('FINISH • ANCHOR 25/25', WORLD_W / 2, y - 8);
+    ctx.fillText(label, WORLD_W / 2, y - 8);
     ctx.restore();
   }
 

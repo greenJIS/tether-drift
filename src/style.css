@@ -276,6 +276,76 @@ button.mode-pill {
   animation: none;
 }
 
+.tutorial-coach-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 370px;
+  z-index: 6;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  border-radius: 12px;
+  padding: 10px 14px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  transition: opacity 200ms ease, border-color 180ms ease, transform 200ms ease;
+}
+
+:root[data-theme='light'] .tutorial-coach-banner {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.tutorial-coach-banner.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, 10px);
+}
+
+.tutorial-coach-banner.is-hyper {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.3);
+}
+
+.tutorial-coach-banner.is-warn {
+  border-color: var(--danger);
+}
+
+.tutorial-coach-banner strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+.tutorial-coach-banner.is-hyper strong {
+  color: var(--gold);
+}
+
+.tutorial-coach-banner.is-warn strong {
+  color: var(--danger);
+}
+
+.tutorial-coach-banner span {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+button[hidden],
+[hidden] {
+  display: none !important;
+}
+
+.hud-skip-btn {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .ready-banner strong {
   display: block;
   font-size: 0.92rem;

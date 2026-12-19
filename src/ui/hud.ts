@@ -14,6 +14,7 @@ import { formatTimeSeconds } from './shareCard';
 
 export interface HudHandlers {
   onGoHome: () => void;
+  onSkipTutorial: () => void;
   onToggleTheme: (origin?: { x: number; y: number }) => void;
   onToggleMute: () => void;
   onOpenHelp: () => void;
@@ -23,6 +24,7 @@ export interface HudHandlers {
 export class HudView {
   readonly root: HTMLElement;
   private homeBtn: HTMLButtonElement;
+  private skipBtn: HTMLButtonElement;
   private progressEl: HTMLElement;
   private hyperEl: HTMLElement;
   private timerEl: HTMLElement;
@@ -61,6 +63,16 @@ export class HudView {
     const right = document.createElement('div');
     right.className = 'hud-right';
 
+    this.skipBtn = document.createElement('button');
+    this.skipBtn.type = 'button';
+    this.skipBtn.className = 'hud-pill-btn hud-skip-btn';
+    this.skipBtn.textContent = 'Skip →';
+    this.skipBtn.hidden = true;
+    this.skipBtn.addEventListener('click', (e) => {
+      (e.currentTarget as HTMLButtonElement).blur();
+      handlers.onSkipTutorial();
+    });
+
     this.themeBtn = document.createElement('button');
     this.themeBtn.type = 'button';
     this.themeBtn.className = 'hud-pill-btn';
@@ -98,13 +110,23 @@ export class HudView {
       handlers.onOpenHelp();
     });
 
-    right.append(this.themeBtn, this.muteBtn, this.helpBtn);
+    right.append(this.skipBtn, this.themeBtn, this.muteBtn, this.helpBtn);
     this.root.append(this.homeBtn, stats, right);
   }
 
   update(state: SimulationState, mode: GameMode, theme: ResolvedTheme, muted: boolean): void {
+    const isTutorial = mode === 'tutorial';
+    this.skipBtn.hidden = !isTutorial;
+    this.themeBtn.hidden = isTutorial;
+    this.muteBtn.hidden = isTutorial;
+    this.helpBtn.hidden = isTutorial;
+
     let nextProgress = '';
-    if (mode === 'daily') {
+    if (isTutorial) {
+      const step = Math.min(state.anchors.length, state.highestAnchorIndex + 1);
+      nextProgress = `TRAINING ${step}/${state.anchors.length}`;
+      this.timerEl.textContent = '';
+    } else if (mode === 'daily') {
       const a = Math.min(DAILY_ANCHOR_COUNT, state.highestAnchorIndex + 1);
       nextProgress = `${a}/${DAILY_ANCHOR_COUNT}`;
       this.timerEl.textContent = formatTimeSeconds(state.elapsedTicks);
@@ -118,11 +140,18 @@ export class HudView {
       this.triggerPop(this.progressEl);
     }
 
-    const nextHyper = String(state.hyperCount);
-    if (nextHyper !== this.lastHyper) {
-      this.lastHyper = nextHyper;
-      this.hyperEl.innerHTML = `${iconHyperBolt()}${nextHyper}`;
-      this.triggerPop(this.hyperEl);
+    if (isTutorial) {
+      this.hyperEl.hidden = true;
+      this.timerEl.hidden = true;
+    } else {
+      this.hyperEl.hidden = false;
+      this.timerEl.hidden = false;
+      const nextHyper = String(state.hyperCount);
+      if (nextHyper !== this.lastHyper) {
+        this.lastHyper = nextHyper;
+        this.hyperEl.innerHTML = `${iconHyperBolt()}${nextHyper}`;
+        this.triggerPop(this.hyperEl);
+      }
     }
 
     const glyph = this.themeBtn.querySelector('.theme-glyph');

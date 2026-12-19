@@ -8,13 +8,14 @@ import { AudioSynth } from './audio/synth';
 import { FIXED_DT, MAX_FRAME_DT } from './engine/constants';
 import { GhostPlayback, GhostRecorder } from './engine/ghost';
 import { dateKeyToSeed, utcDateKey } from './engine/prng';
-import { createSimulation, stepTick } from './engine/sim';
+import { createSimulation, isHyperRadius, stepTick } from './engine/sim';
 import type { GameMode, GhostRecording, SimulationState } from './engine/types';
 import { InputController } from './input/controller';
 import { CanvasRenderer } from './render/canvasRenderer';
 import { blendPalettes, getPalette, resolveTheme, type ThemePalette } from './render/theme';
 import {
   decodeStoredGhost,
+  isTutorialDone,
   loadDailyPb,
   loadEndlessPb,
   loadSettings,
@@ -24,6 +25,7 @@ import {
   saveDailyPbIfBetter,
   saveEndlessPbIfBetter,
   saveSettings,
+  setTutorialDone,
   type UserSettings,
 } from './storage/persistence';
 import { HudView } from './ui/hud';
@@ -82,6 +84,7 @@ stageWrap.appendChild(canvas);
 
 let route: PageRoute = 'boot';
 let mode: GameMode = 'daily';
+let pendingTargetMode: 'daily' | 'endless' = 'daily';
 let dateKey = utcDateKey();
 let endlessSeedCounter = Date.now() >>> 0;
 let peerGhost: GhostRecording | null = parseGhostFromUrlHash();
@@ -112,14 +115,22 @@ const overlays = new OverlayView({
   onRestart: () => startNewRun(),
   onGoHome: () => navigate('home'),
   onSwitchMode: () => {
-    mode = mode === 'daily' ? 'endless' : 'daily';
+    const nextMode = mode === 'daily' ? 'endless' : 'daily';
+    pendingTargetMode = nextMode;
     peerGhost = null;
-    enterGameWithSkeleton(mode);
+    enterGameWithSkeleton(nextMode);
+  },
+  onReplayTutorial: () => {
+    peerGhost = null;
+    enterGameWithSkeleton('tutorial');
   },
   onLoadPeerGhost: (ghost) => {
     peerGhost = ghost;
     if (ghost) {
       mode = ghost.mode;
+      if (ghost.mode === 'daily' || ghost.mode === 'endless') {
+        pendingTargetMode = ghost.mode;
+      }
       if (ghost.dateKey) dateKey = ghost.dateKey;
     }
     enterGameWithSkeleton(mode);
@@ -133,18 +144,22 @@ const overlays = new OverlayView({
 
 const hud = new HudView({
   onGoHome: () => navigate('home'),
+  onSkipTutorial: () => {
+    setTutorialDone(true);
+    enterGameWithSkeleton(pendingTargetMode);
+  },
   onToggleTheme: (origin) => toggleThemeQuick(origin),
   onToggleMute: () => toggleMuteQuick(),
   onOpenHelp: () => openHelpModal(),
   onRestart: () => startNewRun(),
 });
 
-stageWrap.append(hud.root, overlays.readyBanner, overlays.resultOverlay);
+stageWrap.append(hud.root, overlays.readyBanner, overlays.tutorialBanner, overlays.resultOverlay);
 gameShell.append(stageWrap);
 
 const homePage = new HomePage({
-  onPlayDaily: () => enterGameWithSkeleton('daily'),
-  onPlayEndless: () => enterGameWithSkeleton('endless'),
+  onPlayDaily: () => launchFromHome('daily'),
+  onPlayEndless: () => launchFromHome('endless'),
   onOpenStats: () => navigate('stats'),
   onOpenGhost: () => openHelpModal(),
   onOpenGuide: () => openHelpModal(),
@@ -366,6 +381,15 @@ function navigate(next: PageRoute): void {
   }
 }
 
+function launchFromHome(target: 'daily' | 'endless'): void {
+  pendingTargetMode = target;
+  if (!isTutorialDone() && !peerGhost) {
+    enterGameWithSkeleton('tutorial');
+    return;
+  }
+  enterGameWithSkeleton(target);
+}
+
 function enterGameWithSkeleton(targetMode: GameMode): void {
   mode = targetMode;
   dateKey = utcDateKey();
@@ -408,17 +432,22 @@ function startNewRun(): void {
   renderer.resetFx();
 
   let activeGhost: GhostRecording | null = null;
-  if (peerGhost && peerGhost.mode === mode && peerGhost.seed === seed) {
-    activeGhost = peerGhost;
-    overlays.setPeerGhostLabel('Peer Ghost');
+  if (mode !== 'tutorial') {
+    if (peerGhost && peerGhost.mode === mode && peerGhost.seed === seed) {
+      activeGhost = peerGhost;
+      overlays.setPeerGhostLabel('Peer Ghost');
+    } else {
+      const pb = mode === 'daily' ? loadDailyPb(dateKey) : loadEndlessPb();
+      activeGhost = decodeStoredGhost(pb);
+      overlays.setPeerGhostLabel(activeGhost ? 'Personal Best' : null);
+    }
   } else {
-    const pb = mode === 'daily' ? loadDailyPb(dateKey) : loadEndlessPb();
-    activeGhost = decodeStoredGhost(pb);
-    overlays.setPeerGhostLabel(activeGhost ? 'Personal Best' : null);
+    overlays.setPeerGhostLabel(null);
   }
 
   ghostPlayback = activeGhost ? new GhostPlayback(activeGhost) : null;
-  overlays.setReadyVisible(true);
+  overlays.setReadyVisible(mode !== 'tutorial');
+  overlays.updateTutorialPrompt(sim);
 }
 
 function finalizeRun(): void {
@@ -426,6 +455,16 @@ function finalizeRun(): void {
   resultShown = true;
   controller.clearHold();
   synth.stopHum();
+
+  if (sim.mode === 'tutorial') {
+    setTutorialDone(true);
+    overlays.showTutorialComplete(
+      pendingTargetMode,
+      () => enterGameWithSkeleton(pendingTargetMode),
+      () => startNewRun()
+    );
+    return;
+  }
 
   const recording = recorder.finalize(sim);
   const won = sim.phase === 'won';
@@ -484,7 +523,13 @@ function frame(now: number): void {
     const palette = getActivePalette();
 
     if (sim.phase === 'ready' || sim.phase === 'playing') {
-      accumulator += frameDt;
+      const tutorialSlowMo =
+        sim.mode === 'tutorial' &&
+        sim.phase === 'playing' &&
+        sim.latch?.anchorIndex === 0 &&
+        isHyperRadius(sim.latch.r);
+      const simDt = tutorialSlowMo ? frameDt * 0.38 : frameDt;
+      accumulator += simDt;
       while (accumulator >= FIXED_DT - 1e-12) {
         if (sim.phase === 'ready' || sim.phase === 'playing') {
           recorder.record(sim.tick, controller.isHolding);
@@ -492,6 +537,14 @@ function frame(now: number): void {
 
           if (sim.phase !== 'ready') {
             overlays.setReadyVisible(false);
+          }
+
+          if (sim.mode === 'tutorial') {
+            if (sim.crashReason !== null) {
+              overlays.triggerTutorialWarning();
+              sim.crashReason = null;
+            }
+            overlays.updateTutorialPrompt(sim);
           }
 
           if (ghostPlayback && sim.phase === 'playing') {

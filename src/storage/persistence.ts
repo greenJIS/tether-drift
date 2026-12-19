@@ -20,6 +20,7 @@ const SETTINGS_KEY = 'tether-drift:settings:v1';
 const DAILY_PB_PREFIX = 'tether-drift:daily-pb:v1:';
 const ENDLESS_PB_KEY = 'tether-drift:endless-pb:v1';
 const STATS_KEY = 'tether-drift:stats:v1';
+const TUTORIAL_DONE_KEY = 'tether-drift:tutorial-done:v1';
 
 export interface LifetimeStats {
   totalRuns: number;
@@ -271,5 +272,21 @@ export function clearAllLocalData(): void {
     for (const k of keys) window.localStorage.removeItem(k);
   } catch {
     // ignore
+  }
+}
+
+export function isTutorialDone(): boolean {
+  return safeGet(TUTORIAL_DONE_KEY) === '1';
+}
+
+export function setTutorialDone(done: boolean): void {
+  if (done) {
+    safeSet(TUTORIAL_DONE_KEY, '1');
+  } else {
+    try {
+      window.localStorage.removeItem(TUTORIAL_DONE_KEY);
+    } catch {
+      // ignore
+    }
   }
 }

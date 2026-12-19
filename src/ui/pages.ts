@@ -117,9 +117,11 @@ export class GameSkeletonPage {
 
   setTarget(mode: GameMode, dateKey: string): void {
     this.labelEl.textContent =
-      mode === 'daily'
-        ? `Seeding 25 Daily Anchors (${dateKey})...`
-        : 'Generating Endless Orbital Sector...';
+      mode === 'tutorial'
+        ? 'Preparing 7-Anchor Training...'
+        : mode === 'daily'
+          ? `Seeding 25 Daily Anchors (${dateKey})...`
+          : 'Generating Endless Orbital Sector...';
   }
 }
 

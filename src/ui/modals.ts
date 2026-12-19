@@ -1,5 +1,6 @@
 import { DAILY_ANCHOR_COUNT } from '../engine/constants';
 import { decodeGhostCode, encodeGhostCode } from '../engine/ghost';
+import { isHyperRadius } from '../engine/sim';
 import type { GhostRecording, SimulationState } from '../engine/types';
 import type { StoredBest } from '../storage/persistence';
 import {
@@ -18,17 +19,22 @@ export interface OverlayCallbacks {
   onRestart: () => void;
   onGoHome: () => void;
   onSwitchMode: () => void;
+  onReplayTutorial: () => void;
   onLoadPeerGhost: (ghost: GhostRecording | null) => void;
   onCloseHelp: () => void;
 }
 
 export class OverlayView {
   readonly readyBanner: HTMLElement;
+  readonly tutorialBanner: HTMLElement;
   readonly resultOverlay: HTMLElement;
   readonly helpOverlay: HTMLElement;
 
   private callbacks: OverlayCallbacks;
   private peerGhostLabel: string | null = null;
+  private tutorialTitleEl: HTMLElement;
+  private tutorialBodyEl: HTMLElement;
+  private tutorialWarnTicks = 0;
 
   constructor(callbacks: OverlayCallbacks) {
     this.callbacks = callbacks;
@@ -38,6 +44,12 @@ export class OverlayView {
     this.readyBanner.innerHTML =
       '<strong>Hold &amp; Release anywhere (or Space / ↑)</strong>' +
       '<span>Release inside the golden ring for Hyper-Slingshot</span>';
+
+    this.tutorialBanner = document.createElement('div');
+    this.tutorialBanner.className = 'tutorial-coach-banner is-hidden';
+    this.tutorialTitleEl = document.createElement('strong');
+    this.tutorialBodyEl = document.createElement('span');
+    this.tutorialBanner.append(this.tutorialTitleEl, this.tutorialBodyEl);
 
     this.resultOverlay = document.createElement('div');
     this.resultOverlay.className = 'overlay-card';
@@ -67,6 +79,151 @@ export class OverlayView {
 
   setReadyVisible(visible: boolean): void {
     this.readyBanner.classList.toggle('is-hidden', !visible);
+  }
+
+  setTutorialVisible(visible: boolean): void {
+    this.tutorialBanner.classList.toggle('is-hidden', !visible);
+  }
+
+  triggerTutorialWarning(): void {
+    this.tutorialWarnTicks = 150;
+  }
+
+  updateTutorialPrompt(state: SimulationState): void {
+    if (state.mode !== 'tutorial' || state.phase === 'won') {
+      this.setTutorialVisible(false);
+      return;
+    }
+
+    this.setTutorialVisible(true);
+    if (this.tutorialWarnTicks > 0) this.tutorialWarnTicks -= 1;
+
+    const inHyper = state.latch !== null && isHyperRadius(state.latch.r);
+    this.tutorialBanner.classList.toggle('is-hyper', inHyper);
+    this.tutorialBanner.classList.toggle('is-warn', this.tutorialWarnTicks > 0 && !inHyper);
+
+    if (this.tutorialWarnTicks > 0 && !inHyper) {
+      this.tutorialTitleEl.textContent = 'Rewound Safely — Try Again';
+      this.tutorialBodyEl.textContent =
+        state.crashReason === 'gate'
+          ? state.highestAnchorIndex === 1
+            ? 'Aim right around the Red Gate (or use Golden Ring shield)!'
+            : 'Charge Hyper-Slingshot in the Golden Ring to smash Red Gates!'
+          : state.crashReason === 'core'
+            ? 'Release inside the Golden Ring before hitting the Red X Core!'
+            : 'Hold inside the dashed ring to latch — side rails bounce you safely!';
+      return;
+    }
+
+    if (state.phase === 'ready') {
+      this.tutorialTitleEl.textContent = 'Step 1/6 • Decay Orbit & Core';
+      this.tutorialBodyEl.textContent =
+        'Hold anywhere (or Space) — orbit shrinks toward the Red X Core';
+      return;
+    }
+
+    if (state.latch) {
+      const idx = state.latch.anchorIndex;
+      if (idx === 0) {
+        if (inHyper) {
+          this.tutorialTitleEl.textContent = 'RELEASE NOW! (1/6)';
+          this.tutorialBodyEl.textContent = 'Golden Ring = +25% speed & collect bonus Star ★!';
+        } else {
+          this.tutorialTitleEl.textContent = 'Step 1/6 • Wait for Golden Ring';
+          this.tutorialBodyEl.textContent = 'Release inside Gold — never hit the Red X Core!';
+        }
+      } else if (idx === 1) {
+        this.tutorialTitleEl.textContent = inHyper
+          ? 'AIM RIGHT! (3/6)'
+          : 'Step 3/6 • Avoid Red Barrier';
+        this.tutorialBodyEl.textContent =
+          'Watch the dotted arrow — launch right (or bounce off walls) around the Red Gate!';
+      } else if (idx === 2) {
+        this.tutorialTitleEl.textContent = inHyper
+          ? 'SMASH NOW! (4/6)'
+          : 'Step 4/6 • Shatter Red Gate';
+        this.tutorialBodyEl.textContent =
+          'Release inside the Golden Ring for shield to break Red Gates (+5 pts)!';
+      } else if (idx === 3) {
+        this.tutorialTitleEl.textContent = inHyper
+          ? 'RELEASE ON TARGET! (5/6)'
+          : 'Step 5/6 • Moving Rail Anchor';
+        this.tutorialBodyEl.textContent =
+          'Rail anchors slide left & right — time your release toward the next ring!';
+      } else if (idx === 4) {
+        this.tutorialTitleEl.textContent = inHyper
+          ? 'LAUNCH FAST! (6/6)'
+          : 'Step 6/6 • Fragile Anchor Rule';
+        this.tutorialBodyEl.textContent =
+          'Segmented rings shatter after 1 orbit or 0.8s post-release — hop up!';
+      } else {
+        this.tutorialTitleEl.textContent = inHyper ? 'RELEASE NOW!' : 'Final Hop • Goal 7/7';
+        this.tutorialBodyEl.textContent = 'Release upward into the final dashed ring to finish!';
+      }
+    } else if (state.highestAnchorIndex === 0) {
+      this.tutorialTitleEl.textContent = 'Step 2/6 • Latch Next Anchor';
+      this.tutorialBodyEl.textContent =
+        'Hold inside the dashed ring to latch onto Anchor 2!';
+    } else if (state.highestAnchorIndex === 1) {
+      this.tutorialTitleEl.textContent = 'Steer Clear & Catch Anchor 3';
+      this.tutorialBodyEl.textContent =
+        'Hold inside the dashed ring once past the Red Barrier!';
+    } else {
+      this.tutorialTitleEl.textContent = 'Hold Inside Dashed Ring to Latch';
+      this.tutorialBodyEl.textContent =
+        'Side rails bounce your ship back in — hold inside the next dashed ring!';
+    }
+  }
+
+  showTutorialComplete(
+    targetMode: 'daily' | 'endless',
+    onContinue: () => void,
+    onReplay: () => void
+  ): void {
+    this.setTutorialVisible(false);
+    this.resultOverlay.innerHTML = '';
+    const panel = document.createElement('div');
+    panel.className = 'card-panel';
+
+    const h2 = document.createElement('h2');
+    h2.textContent = 'Training Complete!';
+    const sub = document.createElement('p');
+    sub.className = 'card-subtitle';
+    sub.textContent =
+      'You mastered Decay Orbit, Dodging & Shattering Red Gates, Wall Bounces, Moving Rails, and Fragile Rings.';
+
+    const stack = document.createElement('div');
+    stack.className = 'action-stack';
+
+    const goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'primary';
+    goBtn.textContent = targetMode === 'daily' ? 'Start Daily Gauntlet' : 'Start Endless Arcade';
+    goBtn.addEventListener('click', () => {
+      this.hideResult();
+      onContinue();
+    });
+
+    const replayBtn = document.createElement('button');
+    replayBtn.type = 'button';
+    replayBtn.textContent = 'Replay Training';
+    replayBtn.addEventListener('click', () => {
+      this.hideResult();
+      onReplay();
+    });
+
+    const homeBtn = document.createElement('button');
+    homeBtn.type = 'button';
+    homeBtn.textContent = 'Back to Home';
+    homeBtn.addEventListener('click', () => {
+      this.hideResult();
+      this.callbacks.onGoHome();
+    });
+
+    stack.append(goBtn, replayBtn, homeBtn);
+    panel.append(h2, sub, stack);
+    this.resultOverlay.appendChild(panel);
+    this.resultOverlay.hidden = false;
   }
 
   hideResult(): void {
@@ -346,6 +503,15 @@ export class OverlayView {
       pbRow.append(copyPbBtn, copyLinkBtn);
       extraStack.appendChild(pbRow);
     }
+
+    const replayTutBtn = document.createElement('button');
+    replayTutBtn.type = 'button';
+    replayTutBtn.textContent = 'Replay Interactive Tutorial';
+    replayTutBtn.addEventListener('click', () => {
+      this.closeHelp();
+      this.callbacks.onReplayTutorial();
+    });
+    extraStack.appendChild(replayTutBtn);
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
