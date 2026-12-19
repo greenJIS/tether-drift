@@ -139,8 +139,8 @@ const hud = new HudView({
   onRestart: () => startNewRun(),
 });
 
-stageWrap.append(overlays.readyBanner, overlays.resultOverlay);
-gameShell.append(hud.root, stageWrap);
+stageWrap.append(hud.root, overlays.readyBanner, overlays.resultOverlay);
+gameShell.append(stageWrap);
 
 const homePage = new HomePage({
   onPlayDaily: () => enterGameWithSkeleton('daily'),

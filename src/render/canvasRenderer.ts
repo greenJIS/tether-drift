@@ -496,8 +496,10 @@ export class CanvasRenderer {
 
     ctx.save();
     const scale = Math.min(canvasW / WORLD_W, canvasH / WORLD_H);
+    const viewH = Math.max(WORLD_H, canvasH / scale);
+    const extraTop = (viewH - WORLD_H) * 0.5;
     const offsetX = (canvasW - WORLD_W * scale) * 0.5;
-    const offsetY = (canvasH - WORLD_H * scale) * 0.5;
+    const offsetY = (canvasH - viewH * scale) * 0.5;
 
     ctx.fillStyle = palette.bgVoid;
     ctx.fillRect(0, 0, canvasW, canvasH);
@@ -506,37 +508,39 @@ export class CanvasRenderer {
     ctx.scale(scale, scale);
 
     ctx.beginPath();
-    ctx.rect(0, 0, WORLD_W, WORLD_H);
+    ctx.rect(0, 0, WORLD_W, viewH);
     ctx.clip();
 
     const camY = lerp(state.prevPose.camY, state.camY, alpha);
+    const viewTopWorld = camY - extraTop;
+    const viewBottomWorld = viewTopWorld + viewH;
     const px = lerp(state.prevPose.x, state.player.x, alpha);
     const py = lerp(state.prevPose.y, state.player.y, alpha);
 
-    drawOrbitBackground(ctx, palette, camY, this.animTime, reducedMotion);
+    drawOrbitBackground(ctx, palette, viewTopWorld, this.animTime, reducedMotion, viewH);
 
     ctx.save();
     const sx = !reducedMotion && this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
     const sy = !reducedMotion && this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
-    ctx.translate(sx, sy - camY);
+    ctx.translate(sx, sy - viewTopWorld);
 
     // Daily finish line banner above final anchor (#25)
     if (state.mode === 'daily' && state.anchors.length === DAILY_ANCHOR_COUNT) {
       const finishA = state.anchors[DAILY_ANCHOR_COUNT - 1];
-      if (finishA.y > camY - 120 && finishA.y < camY + WORLD_H + 120) {
+      if (finishA.y > viewTopWorld - 120 && finishA.y < viewBottomWorld + 120) {
         this.drawFinishBanner(ctx, finishA.y - 44, palette, reducedMotion ? 0 : this.animTime);
       }
     }
 
     // Stars
     for (const s of state.starPickups) {
-      if (s.taken || s.y < camY - 60 || s.y > camY + WORLD_H + 60) continue;
+      if (s.taken || s.y < viewTopWorld - 60 || s.y > viewBottomWorld + 60) continue;
       this.drawStar(ctx, s.x, s.y, palette, reducedMotion ? 0 : this.animTime);
     }
 
     // Red Barrier Gates
     for (const g of state.gates) {
-      if (g.shattered || g.y < camY - 60 || g.y > camY + WORLD_H + 60) continue;
+      if (g.shattered || g.y < viewTopWorld - 60 || g.y > viewBottomWorld + 60) continue;
       this.drawGate(
         ctx,
         g.x,
@@ -553,7 +557,7 @@ export class CanvasRenderer {
 
     // Anchors
     for (const a of state.anchors) {
-      if (a.shattered || a.y < camY - 130 || a.y > camY + WORLD_H + 130) continue;
+      if (a.shattered || a.y < viewTopWorld - 130 || a.y > viewBottomWorld + 130) continue;
       const isActive = state.latch?.anchorIndex === a.index;
       const isTarget = nearest?.index === a.index || isActive;
       const activeR = isActive && state.latch ? state.latch.r : null;
@@ -581,7 +585,7 @@ export class CanvasRenderer {
     if (ghostState && ghostState.phase === 'playing') {
       const gx = lerp(ghostState.prevPose.x, ghostState.player.x, alpha);
       const gy = lerp(ghostState.prevPose.y, ghostState.player.y, alpha);
-      if (gy > camY - 80 && gy < camY + WORLD_H + 80) {
+      if (gy > viewTopWorld - 80 && gy < viewBottomWorld + 80) {
         for (let i = 1; i < this.ghostTrail.length; i++) {
           ctx.strokeStyle = palette.ghostStroke;
           ctx.globalAlpha = (i / this.ghostTrail.length) * 0.3;
@@ -752,7 +756,7 @@ export class CanvasRenderer {
     }
 
     // Containment walls rendered in world-Y so ticks scroll smoothly with camera
-    this.drawContainmentWalls(ctx, camY, palette);
+    this.drawContainmentWalls(ctx, viewTopWorld, viewH, palette);
 
     ctx.restore();
 
@@ -761,7 +765,7 @@ export class CanvasRenderer {
       ctx.save();
       ctx.globalAlpha = this.flashAlpha;
       ctx.fillStyle = this.flashColor;
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.fillRect(0, 0, WORLD_W, viewH);
       ctx.restore();
     }
 
@@ -770,11 +774,12 @@ export class CanvasRenderer {
 
   private drawContainmentWalls(
     ctx: CanvasRenderingContext2D,
-    camY: number,
+    viewTopWorld: number,
+    viewH: number,
     palette: ThemePalette
   ): void {
-    const top = camY - 20;
-    const height = WORLD_H + 40;
+    const top = viewTopWorld - 20;
+    const height = viewH + 40;
     const rightX = WORLD_W - WALL_THICKNESS;
 
     // Left & right structural energy rails

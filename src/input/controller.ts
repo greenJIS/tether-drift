@@ -60,9 +60,9 @@ export class InputController {
     if (this.callbacks.isModalOpen()) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    // Ignore clicks on overlay buttons inside stage container
+    // Ignore clicks on overlay buttons or floating HUD inside stage container
     const target = e.target as HTMLElement | null;
-    if (target?.closest('button, input, textarea, a, .card-panel')) return;
+    if (target?.closest('button, input, textarea, a, .card-panel, .hud-telemetry-pill')) return;
 
     e.preventDefault();
     if (document.activeElement instanceof HTMLElement) {

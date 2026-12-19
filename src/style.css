@@ -111,32 +111,64 @@ body {
 }
 
 .hud {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 6px 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  backdrop-filter: blur(8px);
-  flex-shrink: 0;
+  pointer-events: none;
 }
 
-.hud-left,
 .hud-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.hud-pill-btn {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme='light'] .hud-pill-btn {
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.hud-telemetry-pill {
+  pointer-events: auto;
+  min-height: 40px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme='light'] .hud-telemetry-pill {
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 .hud-stats {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -688,22 +720,18 @@ button.mode-pill {
 }
 
 .skeleton-hud {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  height: 58px;
-  border-radius: 12px;
-  border: none;
-  background: rgba(15, 23, 42, 0.24);
-}
-
-:root[data-theme='light'] .skeleton-hud {
-  background: rgba(255, 255, 255, 0.28);
+  gap: 6px;
 }
 
 .skeleton-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   border: none;
@@ -923,12 +951,23 @@ button.danger {
   }
 
   .hud {
-    padding: 5px 6px;
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
+  .hud-right {
+    gap: 4px;
   }
 
   .hud-stats {
-    gap: 7px;
+    gap: 6px;
     font-size: 0.78rem;
+  }
+
+  .hud-telemetry-pill {
+    padding: 0 9px;
   }
 
   button {

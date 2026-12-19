@@ -66,43 +66,44 @@ export function drawOrbitBackground(
   palette: ThemePalette,
   camY: number,
   animTime: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  viewH: number = WORLD_H
 ): void {
   const t = reducedMotion ? 0 : animTime;
 
   ctx.fillStyle = palette.bgVoid;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(0, 0, WORLD_W, viewH);
 
   // Atmospheric radial glows
   const gradA = ctx.createRadialGradient(
     WORLD_W * 0.8,
-    WORLD_H * 0.22,
+    viewH * 0.22,
     10,
     WORLD_W * 0.8,
-    WORLD_H * 0.22,
+    viewH * 0.22,
     260
   );
   gradA.addColorStop(0, palette.bgGlowA);
   gradA.addColorStop(1, 'transparent');
   ctx.fillStyle = gradA;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(0, 0, WORLD_W, viewH);
 
   const gradB = ctx.createRadialGradient(
     WORLD_W * 0.2,
-    WORLD_H * 0.8,
+    viewH * 0.8,
     10,
     WORLD_W * 0.2,
-    WORLD_H * 0.8,
+    viewH * 0.8,
     240
   );
   gradB.addColorStop(0, palette.bgGlowB);
   gradB.addColorStop(1, 'transparent');
   ctx.fillStyle = gradB;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  ctx.fillRect(0, 0, WORLD_W, viewH);
 
   // Parallax twinkling stars / blueprint motes
   for (const s of STARS) {
-    const sy = wrapPositive(s.y - camY * s.depth, WORLD_H);
+    const sy = wrapPositive(s.y - camY * s.depth, viewH);
     const twinkle = reducedMotion
       ? 1
       : 0.65 + 0.35 * Math.sin(t * s.twinkleSpeed + s.twinklePhase);
@@ -149,7 +150,7 @@ export function drawOrbitBackground(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'bottom';
 
-  for (let gy = firstGridY; gy < parallaxCam + WORLD_H + gridSpacing; gy += gridSpacing) {
+  for (let gy = firstGridY; gy < parallaxCam + viewH + gridSpacing; gy += gridSpacing) {
     const screenY = gy - parallaxCam;
     ctx.beginPath();
     ctx.moveTo(14, screenY);
@@ -165,7 +166,7 @@ export function drawOrbitBackground(
   // Deep-parallax Ringed Worlds & Keplerian Orbital Systems (0.22x parallax)
   const orbitCam = camY * 0.22;
   const firstSector = Math.floor(orbitCam / SECTOR_HEIGHT) - 1;
-  const lastSector = Math.floor((orbitCam + WORLD_H) / SECTOR_HEIGHT) + 1;
+  const lastSector = Math.floor((orbitCam + viewH) / SECTOR_HEIGHT) + 1;
 
   for (let sector = firstSector; sector <= lastSector; sector++) {
     const baseY = sector * SECTOR_HEIGHT - orbitCam;

@@ -90,20 +90,18 @@ export class GameSkeletonPage {
     this.root.hidden = true;
     this.root.setAttribute('aria-label', 'Loading Game Course');
 
-    const hud = document.createElement('div');
-    hud.className = 'skeleton-hud';
-    hud.innerHTML =
-      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:40px;"></div>' +
-      '<div class="skeleton-box skeleton-shimmer" style="width:120px;height:18px;"></div>' +
-      '<div style="display:flex;gap:6px;">' +
-      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:40px;"></div>' +
-      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:40px;"></div>' +
-      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:40px;"></div>' +
-      '</div>';
-
     const stage = document.createElement('div');
     stage.className = 'skeleton-stage';
     stage.innerHTML =
+      '<div class="skeleton-hud">' +
+      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:44px;border-radius:12px;"></div>' +
+      '<div class="skeleton-box skeleton-shimmer" style="width:128px;height:40px;border-radius:999px;"></div>' +
+      '<div style="display:flex;gap:5px;">' +
+      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:44px;border-radius:12px;"></div>' +
+      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:44px;border-radius:12px;"></div>' +
+      '<div class="skeleton-box skeleton-shimmer" style="width:44px;height:44px;border-radius:12px;"></div>' +
+      '</div>' +
+      '</div>' +
       '<div class="skeleton-ring skeleton-shimmer" style="width:74px;height:74px;"></div>' +
       '<div class="skeleton-ring skeleton-shimmer" style="width:116px;height:116px;border-color:rgba(251,191,36,0.35);">' +
       '<div class="skeleton-shimmer" style="width:28px;height:28px;border-radius:50%;background:rgba(244,63,94,0.28);"></div>' +
@@ -114,7 +112,7 @@ export class GameSkeletonPage {
     this.labelEl.textContent = 'Generating Orbital Course...';
     stage.appendChild(this.labelEl);
 
-    this.root.append(hud, stage);
+    this.root.append(stage);
   }
 
   setTarget(mode: GameMode, dateKey: string): void {

@@ -36,11 +36,9 @@ export class HudView {
     this.root = document.createElement('header');
     this.root.className = 'hud';
 
-    const left = document.createElement('div');
-    left.className = 'hud-left';
-
     this.homeBtn = document.createElement('button');
     this.homeBtn.type = 'button';
+    this.homeBtn.className = 'hud-pill-btn';
     this.homeBtn.innerHTML = iconHome();
     this.homeBtn.title = 'Back to Home';
     this.homeBtn.setAttribute('aria-label', 'Back to Home');
@@ -50,7 +48,7 @@ export class HudView {
     });
 
     const stats = document.createElement('div');
-    stats.className = 'hud-stats';
+    stats.className = 'hud-stats hud-telemetry-pill';
 
     this.progressEl = document.createElement('span');
     this.progressEl.className = 'stat-accent';
@@ -59,13 +57,13 @@ export class HudView {
     this.timerEl = document.createElement('span');
 
     stats.append(this.progressEl, this.hyperEl, this.timerEl);
-    left.append(this.homeBtn, stats);
 
     const right = document.createElement('div');
     right.className = 'hud-right';
 
     this.themeBtn = document.createElement('button');
     this.themeBtn.type = 'button';
+    this.themeBtn.className = 'hud-pill-btn';
     this.themeBtn.setAttribute('aria-label', 'Toggle Light or Dark theme');
     this.themeBtn.innerHTML = `<span class="theme-glyph">${iconMoon()}</span>`;
     this.themeBtn.addEventListener('click', (e) => {
@@ -83,6 +81,7 @@ export class HudView {
 
     this.muteBtn = document.createElement('button');
     this.muteBtn.type = 'button';
+    this.muteBtn.className = 'hud-pill-btn';
     this.muteBtn.setAttribute('aria-label', 'Toggle sound');
     this.muteBtn.addEventListener('click', (e) => {
       (e.currentTarget as HTMLButtonElement).blur();
@@ -91,6 +90,7 @@ export class HudView {
 
     this.helpBtn = document.createElement('button');
     this.helpBtn.type = 'button';
+    this.helpBtn.className = 'hud-pill-btn';
     this.helpBtn.innerHTML = iconGuide();
     this.helpBtn.setAttribute('aria-label', 'How to Play and Ghost Replay');
     this.helpBtn.addEventListener('click', (e) => {
@@ -99,7 +99,7 @@ export class HudView {
     });
 
     right.append(this.themeBtn, this.muteBtn, this.helpBtn);
-    this.root.append(left, right);
+    this.root.append(this.homeBtn, stats, right);
   }
 
   update(state: SimulationState, mode: GameMode, theme: ResolvedTheme, muted: boolean): void {
