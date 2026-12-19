@@ -11,6 +11,7 @@ import {
   LATCH_MAX_R,
   LATCH_MIN_R,
 } from '../constants';
+import { generateCourse, verifyCourseReachability } from '../generator';
 import { createSimulation, isHyperRadius, stepTick } from '../sim';
 import type { SimEvent } from '../types';
 
@@ -177,5 +178,35 @@ describe('120Hz simulation physics', () => {
     const events = stepTick(sim, true);
     expect(sim.phase).toBe('won');
     expect(events.some((e) => e.type === 'win')).toBe(true);
+  });
+
+  it('tutorial course is reachable, covers all variants, rewinds safely, and wins on 7th anchor', () => {
+    const course = generateCourse('tutorial', 0);
+    expect(course.anchors).toHaveLength(7);
+    expect(course.gates).toHaveLength(2);
+    expect(course.anchors.some((a) => a.kind === 'oscillating')).toBe(true);
+    expect(course.anchors.some((a) => a.kind === 'fragile')).toBe(true);
+    expect(verifyCourseReachability(course.anchors)).toBe(true);
+
+    // Core crash rewinds cleanly instead of ending tutorial
+    const sim = createSimulation({ mode: 'tutorial', seed: 0 });
+    for (let i = 0; i < 400; i++) {
+      stepTick(sim, true);
+      if (sim.crashReason === 'core') break;
+    }
+    expect(sim.phase).toBe('playing');
+    expect(sim.crashReason).toBe('core');
+    expect(sim.latch?.anchorIndex).toBe(0);
+
+    // Latching 7th anchor wins tutorial
+    const finalAnchor = sim.anchors[6];
+    sim.latch = null;
+    sim.player.x = finalAnchor.x + 48;
+    sim.player.y = finalAnchor.y;
+    sim.player.vx = 0;
+    sim.player.vy = -260;
+    const winEvents = stepTick(sim, true);
+    expect(sim.phase).toBe('won');
+    expect(winEvents.some((e) => e.type === 'win')).toBe(true);
   });
 });

@@ -248,7 +248,62 @@ function tryLatch(state: SimulationState, events: SimEvent[]): void {
       x: target.x,
       y: target.y,
     });
+  } else if (state.mode === 'tutorial' && target.index === state.anchors.length - 1) {
+    state.phase = 'won';
+    events.push({
+      type: 'win',
+      score: state.score,
+      elapsedTicks: state.elapsedTicks,
+      x: target.x,
+      y: target.y,
+    });
   }
+}
+
+function rewindTutorialCheckpoint(
+  state: SimulationState,
+  reason: 'core' | 'gate' | 'fall',
+  events: SimEvent[]
+): void {
+  const cpIndex = Math.min(state.highestAnchorIndex, state.anchors.length - 2);
+  const anchor = state.anchors[cpIndex];
+  anchor.shattered = false;
+  anchor.fragileTimerTicks = -1;
+
+  // Restore any gate after checkpoint if it wasn't cleared yet
+  for (const g of state.gates) {
+    if (g.afterAnchorIndex >= cpIndex) {
+      g.shattered = false;
+    }
+  }
+
+  const r = REF_ORBIT_R;
+  const speed = computeOrbitSpeed(r);
+  const omega = -speed / r;
+  state.latch = {
+    anchorIndex: cpIndex,
+    r,
+    angle: 0,
+    omega,
+    accumulatedAngle: 0,
+  };
+  state.invulnTicks = 0;
+  state.hitStopTicks = 0;
+  state.crashReason = reason;
+  state.player.x = anchor.x + r;
+  state.player.y = anchor.y;
+  state.player.vx = 0;
+  state.player.vy = -speed;
+  state.camY = anchor.y - WORLD_H * CAMERA_PLAYER_Y_RATIO;
+  state.prevPose = capturePose(state);
+
+  events.push({
+    type: 'latch',
+    anchorIndex: cpIndex,
+    x: anchor.x,
+    y: anchor.y,
+    firstVisit: false,
+  });
 }
 
 export function stepTick(state: SimulationState, isHolding: boolean): SimEvent[] {
@@ -323,6 +378,10 @@ export function stepTick(state: SimulationState, isHolding: boolean): SimEvent[]
         l.r = CORE_RADIUS;
         state.player.x = anchor.x + Math.cos(l.angle) * l.r;
         state.player.y = anchor.y + Math.sin(l.angle) * l.r;
+        if (state.mode === 'tutorial') {
+          rewindTutorialCheckpoint(state, 'core', events);
+          return events;
+        }
         state.phase = 'over';
         state.crashReason = 'core';
         state.latch = null;
@@ -382,6 +441,10 @@ export function stepTick(state: SimulationState, isHolding: boolean): SimEvent[]
           }
           events.push({ type: 'gateShatter', gateId: g.id, x: g.x, y: g.y });
         } else {
+          if (state.mode === 'tutorial') {
+            rewindTutorialCheckpoint(state, 'gate', events);
+            return events;
+          }
           state.phase = 'over';
           state.crashReason = 'gate';
           events.push({ type: 'crash', reason: 'gate', x: state.player.x, y: state.player.y });
@@ -421,6 +484,10 @@ export function stepTick(state: SimulationState, isHolding: boolean): SimEvent[]
   }
 
   if (state.phase === 'playing' && !state.latch && state.player.y - state.camY > WORLD_H + 42) {
+    if (state.mode === 'tutorial') {
+      rewindTutorialCheckpoint(state, 'fall', events);
+      return events;
+    }
     state.phase = 'over';
     state.crashReason = 'fall';
     events.push({ type: 'crash', reason: 'fall', x: state.player.x, y: state.player.y });

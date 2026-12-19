@@ -1,4 +1,4 @@
-export type GameMode = 'daily' | 'endless';
+export type GameMode = 'daily' | 'endless' | 'tutorial';
 export type GamePhase = 'ready' | 'playing' | 'paused' | 'won' | 'over';
 export type AnchorKind = 'standard' | 'oscillating' | 'fragile';
 
